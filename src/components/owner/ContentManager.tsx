@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Plus, Save, Trash2, Upload } from "lucide-react";
 import type { AboutHighlight, SiteContent, SiteState } from "@/lib/types";
 import { resolveMediaUrl } from "@/lib/api";
+import { normalizeMapLinkInput } from "@/lib/maps";
 import { ownerApiFetch, uploadImagesToOwnerApi } from "@/lib/ownerClient";
 
 interface ContentManagerProps {
@@ -138,6 +139,7 @@ export function ContentManager({
           aboutDescription: form.aboutDescription.trim(),
           aboutImageUrl: form.aboutImageUrl,
           aboutHighlights: cleanHighlights,
+          mapUrl: normalizeMapLinkInput(form.mapUrl),
         }),
       });
       setIsDirty(false);
@@ -470,6 +472,24 @@ export function ContentManager({
             placeholder="Share the story, architecture, hospitality values, and location of ADITYA VILLAS..."
             className="mt-1.5 w-full rounded-xl border border-sand bg-ivory/50 p-3.5 text-sm"
           />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+            About Us Google Maps Link
+          </label>
+          <input
+            type="text"
+            value={form.mapUrl}
+            onChange={(e) =>
+              setForm({ ...form, mapUrl: normalizeMapLinkInput(e.target.value) })
+            }
+            placeholder="https://maps.google.com/... (or paste Google Maps embed iframe)"
+            className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm outline-none focus:border-gold focus:bg-white"
+          />
+          <p className="mt-1 text-[11px] text-slate-olive">
+            Displayed as an interactive map in the About Us and Contact Us sections (stays synced with Contact tab).
+          </p>
         </div>
 
         <div className="space-y-2">

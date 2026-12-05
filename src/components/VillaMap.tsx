@@ -151,9 +151,15 @@ interface VillaMapProps {
   brandName: string;
   address: string;
   mapUrl: string;
+  className?: string;
 }
 
-export function VillaMap({ brandName, address, mapUrl }: VillaMapProps) {
+export function VillaMap({
+  brandName,
+  address,
+  mapUrl,
+  className = "mt-6",
+}: VillaMapProps) {
   const apiKey = (process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "").trim();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -255,7 +261,7 @@ export function VillaMap({ brandName, address, mapUrl }: VillaMapProps) {
   return (
     <section
       aria-label="Villa Location Map"
-      className="mt-6 rounded-3xl border border-sand bg-white p-4 sm:p-6 shadow-sm"
+      className={`${className} rounded-3xl border border-sand bg-white p-4 sm:p-6 shadow-sm`}
     >
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>

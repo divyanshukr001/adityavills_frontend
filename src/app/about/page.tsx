@@ -4,6 +4,7 @@ import { useSite } from "@/components/SiteProvider";
 import { resolveMediaUrl } from "@/lib/api";
 import { ContactButtons } from "@/components/ContactButtons";
 import { LiveSyncBadge } from "@/components/LiveSyncBadge";
+import { VillaMap } from "@/components/VillaMap";
 
 export default function AboutPage() {
   const { state } = useSite();
@@ -95,6 +96,13 @@ export default function AboutPage() {
             ))}
           </div>
         )}
+
+        <VillaMap
+          brandName={content.brandName}
+          address={content.address}
+          mapUrl={content.mapUrl}
+          className="mt-12"
+        />
       </div>
     </div>
   );

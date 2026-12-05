@@ -9,6 +9,7 @@ import { RoomCard } from "@/components/RoomCard";
 import { ContactButtons } from "@/components/ContactButtons";
 import { FacilityIcon } from "@/components/FacilityIcon";
 import { ImageLightbox, type LightboxSlide } from "@/components/ImageLightbox";
+import { VillaMap } from "@/components/VillaMap";
 
 export function HomeClient() {
   const { state } = useSite();
@@ -361,6 +362,13 @@ export function HomeClient() {
               </div>
             </div>
           </div>
+
+          <VillaMap
+            brandName={content.brandName}
+            address={content.address}
+            mapUrl={content.mapUrl}
+            className="mt-10"
+          />
         </div>
       </section>
 

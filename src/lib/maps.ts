@@ -64,6 +64,18 @@ export function extractCoordsFromMapUrl(mapUrl: string | undefined | null): LatL
   return null;
 }
 
+export function normalizeMapLinkInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.toLowerCase().includes("<iframe")) {
+    const srcMatch = trimmed.match(/src=["']([^"']+)["']/i);
+    if (srcMatch?.[1]) {
+      return srcMatch[1].trim();
+    }
+  }
+  return trimmed;
+}
+
 export function isGoogleMapsEmbedUrl(mapUrl: string | undefined | null): boolean {
   const safe = sanitizeExternalUrl(mapUrl);
   if (!safe) return false;

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Save } from "lucide-react";
 import type { SiteContent, SiteState } from "@/lib/types";
+import { normalizeMapLinkInput } from "@/lib/maps";
 import { ownerApiFetch } from "@/lib/ownerClient";
 
 interface ContactManagerProps {
@@ -45,7 +46,7 @@ export function ContactManager({
           whatsappDefaultMessage: form.whatsappDefaultMessage.trim(),
           contactEmail: form.contactEmail.trim(),
           address: form.address.trim(),
-          mapUrl: form.mapUrl.trim(),
+          mapUrl: normalizeMapLinkInput(form.mapUrl),
           inquiryHours: form.inquiryHours.trim(),
           checkInNote: form.checkInNote.trim(),
           footerNote: form.footerNote.trim(),
@@ -173,14 +174,16 @@ export function ContactManager({
               Google Maps Link
             </label>
             <input
-              type="url"
+              type="text"
               value={form.mapUrl}
-              onChange={(e) => setForm({ ...form, mapUrl: e.target.value })}
-              placeholder="https://maps.google.com/..."
+              onChange={(e) =>
+                setForm({ ...form, mapUrl: normalizeMapLinkInput(e.target.value) })
+              }
+              placeholder="https://maps.google.com/... (or embed iframe)"
               className="mt-1.5 w-full min-h-[44px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm outline-none focus:border-gold focus:bg-white"
             />
             <p className="mt-1 text-[11px] text-slate-olive">
-              Paste a Google Maps place/share link (or leave empty to locate by Villa Address).
+              Paste a Google Maps place/share link or embed iframe (or leave empty to locate by Villa Address).
             </p>
           </div>
 

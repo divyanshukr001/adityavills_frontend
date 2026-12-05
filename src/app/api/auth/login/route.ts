@@ -36,26 +36,34 @@ export async function POST(request: Request) {
   }
 
   try {
-    const backendRes = await fetch(`${getInternalBackendUrl()}/api/auth/login`, {
+    const backendUrl = getInternalBackendUrl();
+    const backendRes = await fetch(`${backendUrl}/api/auth/login`, {
       method: "POST",
       headers: forwardHeaders,
       body: JSON.stringify(body),
       cache: "no-store",
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(25000),
     });
 
     const rawText = await backendRes.text();
     let data: { token?: string; user?: unknown; error?: string } = {};
+    let parsedJson = false;
     try {
-      data = rawText ? JSON.parse(rawText) : {};
+      if (rawText) {
+        data = JSON.parse(rawText);
+        parsedJson = true;
+      }
     } catch {
-      data = {};
+      parsedJson = false;
     }
 
     if (!backendRes.ok || !data?.token) {
       const errorStatus = !backendRes.ok ? backendRes.status : 502;
+      const fallbackMsg = !parsedJson
+        ? `Backend returned an invalid non-JSON response (HTTP ${backendRes.status}). Check that BACKEND_INTERNAL_URL points to your running Node.js Web Service.`
+        : "Authentication failed";
       return NextResponse.json(
-        { error: data?.error || "Authentication failed" },
+        { error: data?.error || fallbackMsg },
         { status: errorStatus }
       );
     }

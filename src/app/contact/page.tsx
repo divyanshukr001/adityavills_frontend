@@ -3,7 +3,9 @@
 import { Clock, ExternalLink, Info, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { useSite } from "@/components/SiteProvider";
 import { buildTelHref, buildWhatsAppHref, sanitizeExternalUrl } from "@/lib/contact";
+import { buildDirectMapsOpenUrl } from "@/lib/maps";
 import { LiveSyncBadge } from "@/components/LiveSyncBadge";
+import { VillaMap } from "@/components/VillaMap";
 
 export default function ContactPage() {
   const { state } = useSite();
@@ -12,6 +14,11 @@ export default function ContactPage() {
   const telHref = buildTelHref(content.contactPhone);
   const waHref = buildWhatsAppHref(content.whatsappNumber, content.whatsappDefaultMessage);
   const safeMapUrl = sanitizeExternalUrl(content.mapUrl);
+  const openMapsUrl = buildDirectMapsOpenUrl(
+    content.mapUrl,
+    content.address,
+    content.brandName
+  );
 
   return (
     <div className="py-10 sm:py-16">
@@ -107,18 +114,20 @@ export default function ContactPage() {
 
         {/* Additional Details */}
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {content.address && (
+          {(content.address || safeMapUrl) && (
             <div className="rounded-2xl border border-sand bg-white p-6">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gold-deep">
                 <MapPin className="h-4 w-4" />
                 <span>Address</span>
               </div>
-              <p className="mt-3 text-sm leading-relaxed text-forest whitespace-pre-line">
-                {content.address}
-              </p>
-              {safeMapUrl && (
+              {content.address && (
+                <p className="mt-3 text-sm leading-relaxed text-forest whitespace-pre-line">
+                  {content.address}
+                </p>
+              )}
+              {(safeMapUrl || openMapsUrl) && (
                 <a
-                  href={safeMapUrl}
+                  href={safeMapUrl || openMapsUrl || "#"}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-gold-deep hover:underline"
@@ -164,6 +173,13 @@ export default function ContactPage() {
             </div>
           )}
         </div>
+
+        {/* Interactive Google Maps Viewer */}
+        <VillaMap
+          brandName={content.brandName}
+          address={content.address}
+          mapUrl={content.mapUrl}
+        />
 
         {/* Direct Inquiry Policy Notice */}
         <div className="mt-8 flex items-start gap-3 rounded-2xl border border-gold/30 bg-stone/70 p-5 text-sm text-forest">

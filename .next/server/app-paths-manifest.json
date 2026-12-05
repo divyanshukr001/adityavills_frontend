@@ -1,5 +1,0 @@
-{
-  "/api/auth/login/route": "app/api/auth/login/route.js",
-  "/owner/page": "app/owner/page.js",
-  "/page": "app/page.js"
-}

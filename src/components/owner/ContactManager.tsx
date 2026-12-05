@@ -179,6 +179,9 @@ export function ContactManager({
               placeholder="https://maps.google.com/..."
               className="mt-1.5 w-full min-h-[44px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm outline-none focus:border-gold focus:bg-white"
             />
+            <p className="mt-1 text-[11px] text-slate-olive">
+              Paste a Google Maps place/share link (or leave empty to locate by Villa Address).
+            </p>
           </div>
 
           <div>

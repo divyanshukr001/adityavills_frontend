@@ -28,3 +28,6 @@ Thumbs.db
 
 
 .next/
+
+.env.local
+.env.example

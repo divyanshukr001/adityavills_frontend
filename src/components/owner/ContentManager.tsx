@@ -17,13 +17,27 @@ export function ContentManager({
   onStateChange,
   onNotify,
 }: ContentManagerProps) {
-  const [form, setForm] = useState<SiteContent>(state.content);
+  const [form, setFormState] = useState<SiteContent>(state.content);
+  const [isDirty, setIsDirty] = useState(false);
   const [uploadingField, setUploadingField] = useState<"hero" | "about" | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setForm(state.content);
-  }, [state.content]);
+    if (!isDirty) {
+      setFormState(state.content);
+    }
+  }, [state.content, isDirty]);
+
+  const setForm = (
+    next: SiteContent | ((prev: SiteContent) => SiteContent)
+  ) => {
+    setIsDirty(true);
+    setFormState(next);
+  };
+
+  const updateForm = (updater: (prev: SiteContent) => SiteContent) => {
+    setForm(updater);
+  };
 
   const handleImageUpload = async (
     field: "heroImageUrl" | "aboutImageUrl",
@@ -35,7 +49,7 @@ export function ContentManager({
     try {
       const [url] = await uploadImagesToOwnerApi([files[0]]);
       if (url) {
-        setForm((prev) => ({ ...prev, [field]: url }));
+        updateForm((prev) => ({ ...prev, [field]: url }));
         onNotify("Image uploaded — click Save Content to publish live");
       }
     } catch (err) {
@@ -46,7 +60,11 @@ export function ContentManager({
   };
 
   const addHighlight = () => {
-    setForm((prev) => ({
+    if (form.aboutHighlights.length >= 12) {
+      onNotify("You can add up to 12 highlights.", "error");
+      return;
+    }
+    updateForm((prev) => ({
       ...prev,
       aboutHighlights: [
         ...prev.aboutHighlights,
@@ -56,7 +74,7 @@ export function ContentManager({
   };
 
   const updateHighlight = (index: number, patch: Partial<AboutHighlight>) => {
-    setForm((prev) => {
+    updateForm((prev) => {
       const next = [...prev.aboutHighlights];
       next[index] = { ...next[index], ...patch };
       return { ...prev, aboutHighlights: next };
@@ -64,7 +82,7 @@ export function ContentManager({
   };
 
   const removeHighlight = (index: number) => {
-    setForm((prev) => ({
+    updateForm((prev) => ({
       ...prev,
       aboutHighlights: prev.aboutHighlights.filter((_, i) => i !== index),
     }));
@@ -72,38 +90,57 @@ export function ContentManager({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const brandName = form.brandName.trim();
+    const currencySymbol = form.currencySymbol.trim();
+    const defaultPriceUnit = form.defaultPriceUnit.trim();
+
+    if (!brandName || !currencySymbol || !defaultPriceUnit) {
+      onNotify("Brand name, currency symbol, and default price unit cannot be empty.", "error");
+      return;
+    }
+
+    const incompleteHighlight = form.aboutHighlights.some(
+      (h) => h.title.trim().length === 0 && h.description.trim().length > 0
+    );
+    if (incompleteHighlight) {
+      onNotify("Each highlight with a description must also have a title.", "error");
+      return;
+    }
+
     setSaving(true);
     try {
       const cleanHighlights = form.aboutHighlights
         .map((h) => ({ title: h.title.trim(), description: h.description.trim() }))
-        .filter((h) => h.title.length > 0);
+        .filter((h) => h.title.length > 0)
+        .slice(0, 12);
 
       const res = await ownerApiFetch<{ state: SiteState }>("content", {
         method: "PATCH",
         body: JSON.stringify({
-          brandName: form.brandName,
-          tagline: form.tagline,
-          currencySymbol: form.currencySymbol,
-          defaultPriceUnit: form.defaultPriceUnit,
-          heroEyebrow: form.heroEyebrow,
-          heroTitle: form.heroTitle,
-          heroSubtitle: form.heroSubtitle,
+          brandName,
+          tagline: form.tagline.trim(),
+          currencySymbol,
+          defaultPriceUnit,
+          heroEyebrow: form.heroEyebrow.trim(),
+          heroTitle: form.heroTitle.trim(),
+          heroSubtitle: form.heroSubtitle.trim(),
           heroImageUrl: form.heroImageUrl,
-          heroPrimaryCtaLabel: form.heroPrimaryCtaLabel,
-          heroSecondaryCtaLabel: form.heroSecondaryCtaLabel,
-          roomsSectionTitle: form.roomsSectionTitle,
-          roomsSectionSubtitle: form.roomsSectionSubtitle,
-          facilitiesSectionTitle: form.facilitiesSectionTitle,
-          facilitiesSectionSubtitle: form.facilitiesSectionSubtitle,
-          gallerySectionTitle: form.gallerySectionTitle,
-          gallerySectionSubtitle: form.gallerySectionSubtitle,
-          aboutTitle: form.aboutTitle,
-          aboutSubtitle: form.aboutSubtitle,
-          aboutDescription: form.aboutDescription,
+          heroPrimaryCtaLabel: form.heroPrimaryCtaLabel.trim(),
+          heroSecondaryCtaLabel: form.heroSecondaryCtaLabel.trim(),
+          roomsSectionTitle: form.roomsSectionTitle.trim(),
+          roomsSectionSubtitle: form.roomsSectionSubtitle.trim(),
+          facilitiesSectionTitle: form.facilitiesSectionTitle.trim(),
+          facilitiesSectionSubtitle: form.facilitiesSectionSubtitle.trim(),
+          gallerySectionTitle: form.gallerySectionTitle.trim(),
+          gallerySectionSubtitle: form.gallerySectionSubtitle.trim(),
+          aboutTitle: form.aboutTitle.trim(),
+          aboutSubtitle: form.aboutSubtitle.trim(),
+          aboutDescription: form.aboutDescription.trim(),
           aboutImageUrl: form.aboutImageUrl,
           aboutHighlights: cleanHighlights,
         }),
       });
+      setIsDirty(false);
       onStateChange(res.state);
       onNotify("Homepage & About content updated live");
     } catch (err) {
@@ -281,10 +318,13 @@ export function ContentManager({
               </span>
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/avif"
-                onChange={(e) =>
-                  handleImageUpload("heroImageUrl", "hero", e.target.files)
-                }
+                accept="image/jpeg,image/jpg,image/png,image/webp,image/avif"
+                disabled={uploadingField !== null}
+                onChange={(e) => {
+                  const files = e.target.files;
+                  void handleImageUpload("heroImageUrl", "hero", files);
+                  e.target.value = "";
+                }}
                 className="hidden"
               />
             </label>
@@ -448,10 +488,13 @@ export function ContentManager({
               </span>
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/avif"
-                onChange={(e) =>
-                  handleImageUpload("aboutImageUrl", "about", e.target.files)
-                }
+                accept="image/jpeg,image/jpg,image/png,image/webp,image/avif"
+                disabled={uploadingField !== null}
+                onChange={(e) => {
+                  const files = e.target.files;
+                  void handleImageUpload("aboutImageUrl", "about", files);
+                  e.target.value = "";
+                }}
                 className="hidden"
               />
             </label>

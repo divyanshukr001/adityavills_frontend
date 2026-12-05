@@ -23,6 +23,7 @@ export function OffersManager({
   const [validUntil, setValidUntil] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const resetForm = () => {
     setEditingId(null);
@@ -47,7 +48,7 @@ export function OffersManager({
     setSaving(true);
     try {
       const payload = {
-        badge: badge.trim() || "Announcement",
+        badge: editingId ? badge.trim() : badge.trim() || "Announcement",
         title: title.trim(),
         description: description.trim(),
         validUntil: validUntil.trim(),
@@ -73,6 +74,7 @@ export function OffersManager({
   };
 
   const handleToggle = async (offer: Offer) => {
+    setBusyId(offer.id);
     try {
       const res = await ownerApiFetch<{ state: SiteState }>(`offers/${offer.id}`, {
         method: "PATCH",
@@ -82,19 +84,25 @@ export function OffersManager({
       onNotify("Offer visibility updated live");
     } catch (err) {
       onNotify((err as Error).message, "error");
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this offer/announcement?")) return;
+    setBusyId(id);
     try {
       const res = await ownerApiFetch<{ state: SiteState }>(`offers/${id}`, {
         method: "DELETE",
       });
       onStateChange(res.state);
+      if (editingId === id) resetForm();
       onNotify("Offer deleted live");
     } catch (err) {
       onNotify((err as Error).message, "error");
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -249,23 +257,26 @@ export function OffersManager({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  disabled={busyId === offer.id}
                   onClick={() => handleToggle(offer)}
-                  className="min-h-[38px] rounded-xl border border-sand px-3 text-xs font-semibold text-forest hover:bg-stone"
+                  className="min-h-[38px] rounded-xl border border-sand px-3 text-xs font-semibold text-forest hover:bg-stone disabled:opacity-50"
                 >
                   {offer.isActive ? "Pause" : "Activate"}
                 </button>
                 <button
                   type="button"
+                  disabled={busyId === offer.id}
                   onClick={() => startEdit(offer)}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-sand px-3 text-xs font-semibold text-forest hover:border-gold"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-sand px-3 text-xs font-semibold text-forest hover:border-gold disabled:opacity-50"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   <span>Edit</span>
                 </button>
                 <button
                   type="button"
+                  disabled={busyId === offer.id}
                   onClick={() => handleDelete(offer.id)}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Delete</span>

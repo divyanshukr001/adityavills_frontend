@@ -17,14 +17,23 @@ export async function GET() {
     const backendRes = await fetch(`${getInternalBackendUrl()}/api/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
+      signal: AbortSignal.timeout(5000),
     });
 
-    if (!backendRes.ok) {
+    if (backendRes.status === 401 || backendRes.status === 403) {
       cookieStore.delete("aditya_owner_token");
       return NextResponse.json({ authenticated: false }, { status: 401 });
     }
 
-    const data = await backendRes.json();
+    if (!backendRes.ok) {
+      return NextResponse.json({ authenticated: false }, { status: 502 });
+    }
+
+    const data = await backendRes.json().catch(() => null);
+    if (!data?.authenticated) {
+      return NextResponse.json({ authenticated: false }, { status: 502 });
+    }
+
     return NextResponse.json({ authenticated: true, user: data.user });
   } catch {
     return NextResponse.json({ authenticated: false }, { status: 502 });

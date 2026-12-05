@@ -18,13 +18,13 @@ export default function OwnerLoginPage() {
     setSubmitting(true);
 
     try {
-      const res = await fetch(`/api/auth/login`, {
+      const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data?.error || "Invalid credentials");
         setSubmitting(false);

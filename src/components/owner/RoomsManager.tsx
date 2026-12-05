@@ -116,6 +116,10 @@ export function RoomsManager({ state, onStateChange, onNotify }: RoomsManagerPro
 
   const handlePhotoUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
+    if (draft.photos.length + files.length > 20) {
+      onNotify("A room can have at most 20 photos.", "error");
+      return;
+    }
     setUploadingPhotos(true);
     try {
       const urls = await uploadImagesToOwnerApi(files);
@@ -153,15 +157,29 @@ export function RoomsManager({ state, onStateChange, onNotify }: RoomsManagerPro
     if (!clean) return;
     setDraft((prev) => {
       if (prev.facilities.includes(clean)) return prev;
+      if (prev.facilities.length >= 40) {
+        onNotify("A room can have at most 40 facilities.", "error");
+        return prev;
+      }
       return { ...prev, facilities: [...prev.facilities, clean] };
     });
   };
 
   const handleSaveRoom = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (draft.price.trim() === "") {
+      onNotify("Please enter a valid price.", "error");
+      return;
+    }
     const numericPrice = Number(draft.price);
     if (!Number.isFinite(numericPrice) || numericPrice < 0) {
       onNotify("Please enter a valid non-negative price.", "error");
+      return;
+    }
+
+    const parsedCapacity = Number.parseInt(draft.capacity, 10);
+    if (!Number.isFinite(parsedCapacity) || parsedCapacity < 1 || parsedCapacity > 30) {
+      onNotify("Capacity must be between 1 and 30 guests.", "error");
       return;
     }
 
@@ -172,7 +190,7 @@ export function RoomsManager({ state, onStateChange, onNotify }: RoomsManagerPro
         tagline: draft.tagline.trim(),
         price: numericPrice,
         priceUnit: draft.priceUnit.trim() || "per night",
-        capacity: Math.max(1, Number.parseInt(draft.capacity, 10) || 2),
+        capacity: parsedCapacity,
         bedType: draft.bedType.trim(),
         sizeSqFt: draft.sizeSqFt.trim(),
         view: draft.view.trim(),
@@ -194,6 +212,13 @@ export function RoomsManager({ state, onStateChange, onNotify }: RoomsManagerPro
           });
 
       onStateChange(res.state);
+      if (editingRoomId) {
+        setQuickPrices((prev) => {
+          const copy = { ...prev };
+          delete copy[editingRoomId];
+          return copy;
+        });
+      }
       setShowForm(false);
       setEditingRoomId(null);
       onNotify(editingRoomId ? "Room updated live" : "Room added and published live");
@@ -205,7 +230,11 @@ export function RoomsManager({ state, onStateChange, onNotify }: RoomsManagerPro
   };
 
   const handleQuickPriceSave = async (room: Room) => {
-    const raw = quickPrices[room.id];
+    const raw = (quickPrices[room.id] ?? "").trim();
+    if (raw === "") {
+      onNotify("Enter a valid price", "error");
+      return;
+    }
     const parsed = Number(raw);
     if (!Number.isFinite(parsed) || parsed < 0) {
       onNotify("Enter a valid price", "error");
@@ -523,10 +552,14 @@ export function RoomsManager({ state, onStateChange, onNotify }: RoomsManagerPro
                 <span>{uploadingPhotos ? "Uploading..." : "Upload Photos"}</span>
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  accept="image/jpeg,image/jpg,image/png,image/webp,image/avif"
                   multiple
                   disabled={uploadingPhotos}
-                  onChange={(e) => handlePhotoUpload(e.target.files)}
+                  onChange={(e) => {
+                    const files = e.target.files;
+                    void handlePhotoUpload(files);
+                    e.target.value = "";
+                  }}
                   className="hidden"
                 />
               </label>
@@ -583,8 +616,13 @@ export function RoomsManager({ state, onStateChange, onNotify }: RoomsManagerPro
                           <RefreshCw className="h-3.5 w-3.5" />
                           <input
                             type="file"
-                            accept="image/jpeg,image/png,image/webp,image/avif"
-                            onChange={(e) => handleReplacePhoto(idx, e.target.files)}
+                            accept="image/jpeg,image/jpg,image/png,image/webp,image/avif"
+                            disabled={uploadingPhotos}
+                            onChange={(e) => {
+                              const files = e.target.files;
+                              void handleReplacePhoto(idx, files);
+                              e.target.value = "";
+                            }}
                             className="hidden"
                           />
                         </label>
@@ -669,9 +707,13 @@ export function RoomsManager({ state, onStateChange, onNotify }: RoomsManagerPro
           {state.rooms.map((room) => {
             const cover = room.photos[0] ? resolveMediaUrl(room.photos[0]) : "";
             const quickPriceVal = quickPrices[room.id] ?? String(room.price);
+            const rawQuick = (quickPrices[room.id] ?? "").trim();
             const priceChanged =
               quickPrices[room.id] !== undefined &&
-              Number(quickPrices[room.id]) !== room.price;
+              rawQuick !== "" &&
+              Number.isFinite(Number(rawQuick)) &&
+              Number(rawQuick) >= 0 &&
+              Number(rawQuick) !== room.price;
 
             return (
               <div
@@ -758,6 +800,16 @@ export function RoomsManager({ state, onStateChange, onNotify }: RoomsManagerPro
                       <span>Set Price</span>
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    disabled={busyId === room.id}
+                    onClick={() => handleToggleField(room, "isAvailable")}
+                    title={room.isAvailable ? "Mark as occupied" : "Mark as available"}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-sand bg-white px-3 text-xs font-semibold text-forest hover:bg-stone"
+                  >
+                    <span>{room.isAvailable ? "Available" : "Occupied"}</span>
+                  </button>
 
                   <button
                     type="button"

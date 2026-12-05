@@ -16,12 +16,22 @@ export function ContactManager({
   onStateChange,
   onNotify,
 }: ContactManagerProps) {
-  const [form, setForm] = useState<SiteContent>(state.content);
+  const [form, setFormState] = useState<SiteContent>(state.content);
+  const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setForm(state.content);
-  }, [state.content]);
+    if (!isDirty) {
+      setFormState(state.content);
+    }
+  }, [state.content, isDirty]);
+
+  const setForm = (
+    next: SiteContent | ((prev: SiteContent) => SiteContent)
+  ) => {
+    setIsDirty(true);
+    setFormState(next);
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,6 +51,7 @@ export function ContactManager({
           footerNote: form.footerNote.trim(),
         }),
       });
+      setIsDirty(false);
       onStateChange(res.state);
       onNotify("Contact details updated live");
     } catch (err) {

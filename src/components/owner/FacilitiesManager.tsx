@@ -38,6 +38,7 @@ export function FacilitiesManager({
   const [imageUrl, setImageUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const resetForm = () => {
     setEditingId(null);
@@ -77,7 +78,7 @@ export function FacilitiesManager({
     try {
       const payload = {
         name: name.trim(),
-        category: category.trim() || "Comfort",
+        category: editingId ? category.trim() : category.trim() || "Comfort",
         icon,
         description: description.trim(),
         imageUrl,
@@ -103,14 +104,18 @@ export function FacilitiesManager({
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Remove this villa facility?")) return;
+    setBusyId(id);
     try {
       const res = await ownerApiFetch<{ state: SiteState }>(`facilities/${id}`, {
         method: "DELETE",
       });
       onStateChange(res.state);
+      if (editingId === id) resetForm();
       onNotify("Facility removed live");
     } catch (err) {
       onNotify((err as Error).message, "error");
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -211,9 +216,13 @@ export function FacilitiesManager({
               <span>{uploading ? "Uploading..." : imageUrl ? "Replace Photo" : "Optional Photo"}</span>
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/avif"
+                accept="image/jpeg,image/jpg,image/png,image/webp,image/avif"
                 disabled={uploading}
-                onChange={(e) => handleImageUpload(e.target.files)}
+                onChange={(e) => {
+                  const files = e.target.files;
+                  void handleImageUpload(files);
+                  e.target.value = "";
+                }}
                 className="hidden"
               />
             </label>
@@ -286,16 +295,18 @@ export function FacilitiesManager({
               <div className="mt-4 flex justify-end gap-2 border-t border-sand pt-3">
                 <button
                   type="button"
+                  disabled={busyId === item.id}
                   onClick={() => startEdit(item)}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-sand px-3 text-xs font-semibold text-forest hover:border-gold"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-sand px-3 text-xs font-semibold text-forest hover:border-gold disabled:opacity-50"
                 >
                   <Pencil className="h-3 w-3" />
                   <span>Edit</span>
                 </button>
                 <button
                   type="button"
+                  disabled={busyId === item.id}
                   onClick={() => handleDelete(item.id)}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                 >
                   <Trash2 className="h-3 w-3" />
                   <span>Delete</span>

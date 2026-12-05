@@ -61,9 +61,9 @@ export function OwnerDashboardClient({
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Multi-tab real-time sync for the owner dashboard when Socket.IO version advances
+  // Multi-tab real-time sync for the owner dashboard when Socket.IO version changes
   useEffect(() => {
-    if (publicSocketState.version > ownerState.version) {
+    if (publicSocketState.version > 0 && publicSocketState.version !== ownerState.version) {
       ownerApiFetch<SiteState>("state")
         .then((fresh) => setOwnerState(fresh))
         .catch((err) => {
@@ -75,9 +75,14 @@ export function OwnerDashboardClient({
   }, [publicSocketState.version, ownerState.version, router]);
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.replace("/owner/login");
-    router.refresh();
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Proceed to login screen even if network call fails
+    } finally {
+      router.replace("/owner/login");
+      router.refresh();
+    }
   };
 
   return (

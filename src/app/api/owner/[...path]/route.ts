@@ -17,8 +17,9 @@ async function proxyOwnerRequest(
   }
 
   const { path } = await context.params;
-  const subPath = (path || []).join("/");
-  const targetUrl = `${getInternalBackendUrl()}/api/owner/${subPath}`;
+  const subPath = (path || []).map(encodeURIComponent).join("/");
+  const { search } = new URL(request.url);
+  const targetUrl = `${getInternalBackendUrl()}/api/owner/${subPath}${search}`;
 
   const headers = new Headers();
   headers.set("Authorization", `Bearer ${token}`);
@@ -29,24 +30,32 @@ async function proxyOwnerRequest(
   }
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  const body = hasBody ? await request.arrayBuffer() : undefined;
 
   try {
+    const body = hasBody ? await request.arrayBuffer() : undefined;
     const backendRes = await fetch(targetUrl, {
       method: request.method,
       headers,
       body,
       cache: "no-store",
+      signal: AbortSignal.timeout(30000),
     });
-
-    const resContentType = backendRes.headers.get("content-type") || "application/json";
-    const text = await backendRes.text();
 
     if (backendRes.status === 401) {
       cookieStore.delete("aditya_owner_token");
     }
 
-    return new NextResponse(text, {
+    if (backendRes.status === 204 || backendRes.status === 304) {
+      return new NextResponse(null, {
+        status: backendRes.status,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+
+    const resContentType = backendRes.headers.get("content-type") || "application/json";
+    const buffer = await backendRes.arrayBuffer();
+
+    return new NextResponse(buffer, {
       status: backendRes.status,
       headers: {
         "Content-Type": resContentType,

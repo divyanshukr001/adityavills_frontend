@@ -24,7 +24,8 @@ interface RoomCardProps {
 export function RoomCard({ room, content }: RoomCardProps) {
   const [photoIdx, setPhotoIdx] = useState(0);
   const photos = room.photos.map(resolveMediaUrl).filter(Boolean);
-  const activePhoto = photos[photoIdx] || "";
+  const safePhotoIdx = photos.length > 0 ? Math.min(photoIdx, photos.length - 1) : 0;
+  const activePhoto = photos[safePhotoIdx] || "";
 
   const currency = content.currencySymbol || "₹";
   const priceLabel = formatPrice(room.price, currency);
@@ -68,7 +69,7 @@ export function RoomCard({ room, content }: RoomCardProps) {
 
           {photos.length > 1 && (
             <span className="rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-              {photoIdx + 1} / {photos.length}
+              {safePhotoIdx + 1} / {photos.length}
             </span>
           )}
         </div>
@@ -80,7 +81,7 @@ export function RoomCard({ room, content }: RoomCardProps) {
               type="button"
               onClick={(e) => {
                 e.preventDefault();
-                setPhotoIdx((prev) => (prev - 1 + photos.length) % photos.length);
+                setPhotoIdx((safePhotoIdx - 1 + photos.length) % photos.length);
               }}
               aria-label="Previous room photo"
               className="absolute left-2.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm transition hover:bg-black/70"
@@ -91,7 +92,7 @@ export function RoomCard({ room, content }: RoomCardProps) {
               type="button"
               onClick={(e) => {
                 e.preventDefault();
-                setPhotoIdx((prev) => (prev + 1) % photos.length);
+                setPhotoIdx((safePhotoIdx + 1) % photos.length);
               }}
               aria-label="Next room photo"
               className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm transition hover:bg-black/70"

@@ -1,0 +1,537 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Plus, Save, Trash2, Upload } from "lucide-react";
+import type { AboutHighlight, SiteContent, SiteState } from "@/lib/types";
+import { resolveMediaUrl } from "@/lib/api";
+import { ownerApiFetch, uploadImagesToOwnerApi } from "@/lib/ownerClient";
+
+interface ContentManagerProps {
+  state: SiteState;
+  onStateChange: (next: SiteState) => void;
+  onNotify: (msg: string, type?: "success" | "error") => void;
+}
+
+export function ContentManager({
+  state,
+  onStateChange,
+  onNotify,
+}: ContentManagerProps) {
+  const [form, setForm] = useState<SiteContent>(state.content);
+  const [uploadingField, setUploadingField] = useState<"hero" | "about" | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setForm(state.content);
+  }, [state.content]);
+
+  const handleImageUpload = async (
+    field: "heroImageUrl" | "aboutImageUrl",
+    label: "hero" | "about",
+    files: FileList | null
+  ) => {
+    if (!files || files.length === 0) return;
+    setUploadingField(label);
+    try {
+      const [url] = await uploadImagesToOwnerApi([files[0]]);
+      if (url) {
+        setForm((prev) => ({ ...prev, [field]: url }));
+        onNotify("Image uploaded — click Save Content to publish live");
+      }
+    } catch (err) {
+      onNotify((err as Error).message, "error");
+    } finally {
+      setUploadingField(null);
+    }
+  };
+
+  const addHighlight = () => {
+    setForm((prev) => ({
+      ...prev,
+      aboutHighlights: [
+        ...prev.aboutHighlights,
+        { title: "", description: "" },
+      ],
+    }));
+  };
+
+  const updateHighlight = (index: number, patch: Partial<AboutHighlight>) => {
+    setForm((prev) => {
+      const next = [...prev.aboutHighlights];
+      next[index] = { ...next[index], ...patch };
+      return { ...prev, aboutHighlights: next };
+    });
+  };
+
+  const removeHighlight = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      aboutHighlights: prev.aboutHighlights.filter((_, i) => i !== index),
+    }));
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const cleanHighlights = form.aboutHighlights
+        .map((h) => ({ title: h.title.trim(), description: h.description.trim() }))
+        .filter((h) => h.title.length > 0);
+
+      const res = await ownerApiFetch<{ state: SiteState }>("content", {
+        method: "PATCH",
+        body: JSON.stringify({
+          brandName: form.brandName,
+          tagline: form.tagline,
+          currencySymbol: form.currencySymbol,
+          defaultPriceUnit: form.defaultPriceUnit,
+          heroEyebrow: form.heroEyebrow,
+          heroTitle: form.heroTitle,
+          heroSubtitle: form.heroSubtitle,
+          heroImageUrl: form.heroImageUrl,
+          heroPrimaryCtaLabel: form.heroPrimaryCtaLabel,
+          heroSecondaryCtaLabel: form.heroSecondaryCtaLabel,
+          roomsSectionTitle: form.roomsSectionTitle,
+          roomsSectionSubtitle: form.roomsSectionSubtitle,
+          facilitiesSectionTitle: form.facilitiesSectionTitle,
+          facilitiesSectionSubtitle: form.facilitiesSectionSubtitle,
+          gallerySectionTitle: form.gallerySectionTitle,
+          gallerySectionSubtitle: form.gallerySectionSubtitle,
+          aboutTitle: form.aboutTitle,
+          aboutSubtitle: form.aboutSubtitle,
+          aboutDescription: form.aboutDescription,
+          aboutImageUrl: form.aboutImageUrl,
+          aboutHighlights: cleanHighlights,
+        }),
+      });
+      onStateChange(res.state);
+      onNotify("Homepage & About content updated live");
+    } catch (err) {
+      onNotify((err as Error).message, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSave} className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-forest">
+            Homepage Banners &amp; About Us
+          </h2>
+          <p className="text-sm text-slate-olive">
+            Control all visible website headings, hero banner imagery, currency format, and About Us story.
+          </p>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving || uploadingField !== null}
+          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-forest px-6 text-sm font-semibold text-ivory hover:bg-forest-soft disabled:opacity-60"
+        >
+          <Save className="h-4 w-4 text-gold-light" />
+          <span>{saving ? "Saving..." : "Save & Sync Live"}</span>
+        </button>
+      </div>
+
+      {/* Brand & Currency */}
+      <section className="rounded-3xl border border-sand bg-white p-5 sm:p-6 space-y-4">
+        <h3 className="font-serif text-xl font-semibold text-forest">
+          Brand Identity &amp; Pricing Format
+        </h3>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Villa / Brand Name
+            </label>
+            <input
+              type="text"
+              required
+              value={form.brandName}
+              onChange={(e) => setForm({ ...form, brandName: e.target.value })}
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Currency Symbol
+            </label>
+            <input
+              type="text"
+              required
+              value={form.currencySymbol}
+              onChange={(e) => setForm({ ...form, currencySymbol: e.target.value })}
+              placeholder="₹"
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Default Price Unit
+            </label>
+            <input
+              type="text"
+              required
+              value={form.defaultPriceUnit}
+              onChange={(e) => setForm({ ...form, defaultPriceUnit: e.target.value })}
+              placeholder="per night"
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Short Tagline
+            </label>
+            <input
+              type="text"
+              value={form.tagline}
+              onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+              placeholder="e.g. Boutique Heritage Retreat"
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Homepage Hero Banner */}
+      <section className="rounded-3xl border border-sand bg-white p-5 sm:p-6 space-y-4">
+        <h3 className="font-serif text-xl font-semibold text-forest">
+          Homepage Hero Banner
+        </h3>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Eyebrow Badge
+            </label>
+            <input
+              type="text"
+              value={form.heroEyebrow}
+              onChange={(e) => setForm({ ...form, heroEyebrow: e.target.value })}
+              placeholder="Private Villa Retreat"
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Main Headline
+            </label>
+            <input
+              type="text"
+              value={form.heroTitle}
+              onChange={(e) => setForm({ ...form, heroTitle: e.target.value })}
+              placeholder="ADITYA VILLAS"
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+            Hero Subtitle
+          </label>
+          <textarea
+            rows={2}
+            value={form.heroSubtitle}
+            onChange={(e) => setForm({ ...form, heroSubtitle: e.target.value })}
+            placeholder="Describe your villa sanctuary for visitors..."
+            className="mt-1.5 w-full rounded-xl border border-sand bg-ivory/50 p-3 text-sm"
+          />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Primary Button Label
+            </label>
+            <input
+              type="text"
+              value={form.heroPrimaryCtaLabel}
+              onChange={(e) => setForm({ ...form, heroPrimaryCtaLabel: e.target.value })}
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Secondary Button Label
+            </label>
+            <input
+              type="text"
+              value={form.heroSecondaryCtaLabel}
+              onChange={(e) => setForm({ ...form, heroSecondaryCtaLabel: e.target.value })}
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2 pt-2">
+          <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+            Hero Banner Image
+          </label>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full border border-sand bg-stone px-4 text-xs font-semibold text-forest hover:border-gold">
+              <Upload className="h-3.5 w-3.5" />
+              <span>
+                {uploadingField === "hero"
+                  ? "Uploading..."
+                  : form.heroImageUrl
+                  ? "Replace Banner Image"
+                  : "Upload Banner Image"}
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                onChange={(e) =>
+                  handleImageUpload("heroImageUrl", "hero", e.target.files)
+                }
+                className="hidden"
+              />
+            </label>
+            {form.heroImageUrl && (
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, heroImageUrl: "" })}
+                className="text-xs font-semibold text-red-700 hover:underline"
+              >
+                Remove Image
+              </button>
+            )}
+          </div>
+          {form.heroImageUrl && (
+            <img
+              src={resolveMediaUrl(form.heroImageUrl)}
+              alt="Hero banner preview"
+              className="mt-2 h-40 w-full max-w-md rounded-2xl object-cover border border-sand"
+            />
+          )}
+        </div>
+      </section>
+
+      {/* Section Headings */}
+      <section className="rounded-3xl border border-sand bg-white p-5 sm:p-6 space-y-4">
+        <h3 className="font-serif text-xl font-semibold text-forest">
+          Section Titles &amp; Subtitles
+        </h3>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Rooms Section Title
+            </label>
+            <input
+              type="text"
+              value={form.roomsSectionTitle}
+              onChange={(e) => setForm({ ...form, roomsSectionTitle: e.target.value })}
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Rooms Section Subtitle
+            </label>
+            <input
+              type="text"
+              value={form.roomsSectionSubtitle}
+              onChange={(e) => setForm({ ...form, roomsSectionSubtitle: e.target.value })}
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Facilities Section Title
+            </label>
+            <input
+              type="text"
+              value={form.facilitiesSectionTitle}
+              onChange={(e) =>
+                setForm({ ...form, facilitiesSectionTitle: e.target.value })
+              }
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Facilities Section Subtitle
+            </label>
+            <input
+              type="text"
+              value={form.facilitiesSectionSubtitle}
+              onChange={(e) =>
+                setForm({ ...form, facilitiesSectionSubtitle: e.target.value })
+              }
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Gallery Section Title
+            </label>
+            <input
+              type="text"
+              value={form.gallerySectionTitle}
+              onChange={(e) => setForm({ ...form, gallerySectionTitle: e.target.value })}
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              Gallery Section Subtitle
+            </label>
+            <input
+              type="text"
+              value={form.gallerySectionSubtitle}
+              onChange={(e) =>
+                setForm({ ...form, gallerySectionSubtitle: e.target.value })
+              }
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* About Us */}
+      <section className="rounded-3xl border border-sand bg-white p-5 sm:p-6 space-y-4">
+        <h3 className="font-serif text-xl font-semibold text-forest">
+          About Us Information
+        </h3>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              About Title
+            </label>
+            <input
+              type="text"
+              value={form.aboutTitle}
+              onChange={(e) => setForm({ ...form, aboutTitle: e.target.value })}
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+              About Subtitle
+            </label>
+            <input
+              type="text"
+              value={form.aboutSubtitle}
+              onChange={(e) => setForm({ ...form, aboutSubtitle: e.target.value })}
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-sand bg-ivory/50 px-3.5 text-sm"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+            Villa Story &amp; Description
+          </label>
+          <textarea
+            rows={4}
+            value={form.aboutDescription}
+            onChange={(e) => setForm({ ...form, aboutDescription: e.target.value })}
+            placeholder="Share the story, architecture, hospitality values, and location of ADITYA VILLAS..."
+            className="mt-1.5 w-full rounded-xl border border-sand bg-ivory/50 p-3.5 text-sm"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold uppercase tracking-wider text-forest">
+            About Us Photo
+          </label>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full border border-sand bg-stone px-4 text-xs font-semibold text-forest hover:border-gold">
+              <Upload className="h-3.5 w-3.5" />
+              <span>
+                {uploadingField === "about"
+                  ? "Uploading..."
+                  : form.aboutImageUrl
+                  ? "Replace About Photo"
+                  : "Upload About Photo"}
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                onChange={(e) =>
+                  handleImageUpload("aboutImageUrl", "about", e.target.files)
+                }
+                className="hidden"
+              />
+            </label>
+            {form.aboutImageUrl && (
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, aboutImageUrl: "" })}
+                className="text-xs font-semibold text-red-700 hover:underline"
+              >
+                Remove Image
+              </button>
+            )}
+          </div>
+          {form.aboutImageUrl && (
+            <img
+              src={resolveMediaUrl(form.aboutImageUrl)}
+              alt="About preview"
+              className="mt-2 h-40 w-full max-w-md rounded-2xl object-cover border border-sand"
+            />
+          )}
+        </div>
+
+        {/* Highlights */}
+        <div className="space-y-3 border-t border-sand pt-4">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-semibold uppercase tracking-wider text-forest">
+              About Highlights ({form.aboutHighlights.length})
+            </label>
+            <button
+              type="button"
+              onClick={addHighlight}
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-sand bg-ivory px-3 text-xs font-semibold text-forest hover:border-gold"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Highlight</span>
+            </button>
+          </div>
+
+          {form.aboutHighlights.map((hl, idx) => (
+            <div
+              key={idx}
+              className="grid gap-2 rounded-2xl border border-sand bg-ivory/40 p-3 sm:grid-cols-12 sm:items-center"
+            >
+              <input
+                type="text"
+                value={hl.title}
+                onChange={(e) => updateHighlight(idx, { title: e.target.value })}
+                placeholder="Highlight Title"
+                className="sm:col-span-4 min-h-[40px] rounded-xl border border-sand bg-white px-3 text-sm"
+              />
+              <input
+                type="text"
+                value={hl.description}
+                onChange={(e) => updateHighlight(idx, { description: e.target.value })}
+                placeholder="Short Description"
+                className="sm:col-span-7 min-h-[40px] rounded-xl border border-sand bg-white px-3 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => removeHighlight(idx)}
+                aria-label="Remove highlight"
+                className="sm:col-span-1 inline-flex h-10 items-center justify-center rounded-xl border border-red-200 bg-white text-red-700 hover:bg-red-50"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={saving || uploadingField !== null}
+          className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-forest px-8 text-sm font-semibold text-ivory hover:bg-forest-soft disabled:opacity-60"
+        >
+          <Save className="h-4 w-4 text-gold-light" />
+          <span>{saving ? "Saving..." : "Save All Content Changes"}</span>
+        </button>
+      </div>
+    </form>
+  );
+}

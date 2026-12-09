@@ -3,18 +3,31 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, MessageCircle, Phone, X } from "lucide-react";
+import {
+  BedDouble,
+  Crown,
+  Home,
+  Images,
+  Info,
+  Mail,
+  Menu,
+  MessageCircle,
+  Phone,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useSite } from "./SiteProvider";
 import { LiveSyncBadge } from "./LiveSyncBadge";
+import { VillaBrandEmblem } from "./VillaBrandEmblem";
 import { buildTelHref, buildWhatsAppHref } from "@/lib/contact";
 
 const NAV_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/rooms", label: "Rooms & Rates" },
-  { href: "/facilities", label: "Facilities" },
-  { href: "/gallery", label: "Gallery" },
-  { href: "/about", label: "About Us" },
-  { href: "/contact", label: "Contact Us" },
+  { href: "/", label: "Home", icon: Home },
+  { href: "/rooms", label: "Rooms", icon: BedDouble },
+  { href: "/facilities", label: "Facilities", icon: Sparkles },
+  { href: "/gallery", label: "Gallery", icon: Images },
+  { href: "/about", label: "About", icon: Info },
+  { href: "/contact", label: "Contact", icon: Mail },
 ];
 
 export function Navbar() {
@@ -32,27 +45,32 @@ export function Navbar() {
   const waHref = buildWhatsAppHref(content.whatsappNumber, content.whatsappDefaultMessage);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-sand/80 bg-ivory/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand */}
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#101511]/92 text-ivory backdrop-blur-md">
+      <div className="mx-auto flex h-[70px] max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
+        {/* Brand Emblem + Wordmark */}
         <Link
           href="/"
           onClick={() => setMenuOpen(false)}
-          className="flex items-center gap-2.5 min-w-0"
+          className="flex min-w-0 shrink-0 items-center gap-2.5 group"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-forest text-gold-light font-serif text-lg font-semibold tracking-wider">
-            A
-          </div>
-          <div className="min-w-0">
-            <span className="block truncate font-serif text-lg sm:text-xl font-semibold tracking-[0.14em] text-forest uppercase">
+          <VillaBrandEmblem className="h-9 w-11 shrink-0 transition-transform duration-300 group-hover:scale-105" />
+          <div className="min-w-0 leading-tight">
+            <span className="block truncate font-serif text-base sm:text-lg font-semibold tracking-[0.14em] text-white uppercase">
               {content.brandName || "ADITYA VILLAS"}
+            </span>
+            <span className="hidden xs:block truncate text-[10px] font-medium tracking-[0.2em] text-[#E3C184] uppercase">
+              Stay · Relax · Enjoy
             </span>
           </div>
         </Link>
 
-        {/* Desktop Nav */}
-        <nav className="hidden lg:flex items-center gap-7" aria-label="Primary navigation">
+        {/* Desktop Pill Nav */}
+        <nav
+          className="hidden lg:flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1"
+          aria-label="Primary navigation"
+        >
           {NAV_LINKS.map((item) => {
+            const Icon = item.icon;
             const active =
               item.href === "/"
                 ? pathname === "/"
@@ -61,32 +79,39 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`text-sm font-medium tracking-wide transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 xl:px-3.5 py-2 text-xs font-medium tracking-wide transition-all ${
                   active
-                    ? "text-gold-deep underline decoration-gold underline-offset-8"
-                    : "text-forest/80 hover:text-forest"
+                    ? "bg-gradient-to-r from-[#E6C480] to-[#C8994B] text-[#131915] font-semibold shadow-[0_6px_18px_rgba(213,170,92,0.3)]"
+                    : "text-white/80 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                {item.label}
+                <Icon
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    active ? "text-[#131915]" : "text-[#DFB870]"
+                  }`}
+                />
+                <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        {/* Right actions */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        {/* Right Actions */}
+        <div className="flex items-center gap-2 shrink-0">
           <div className="hidden sm:block">
-            <LiveSyncBadge />
+            <LiveSyncBadge variant="dark" />
           </div>
 
-          <div className="hidden md:flex items-center gap-2">
+          <div className="hidden md:flex items-center gap-1.5">
             {telHref && (
               <a
                 href={telHref}
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-forest/20 bg-white px-4 text-xs font-semibold tracking-wide text-forest transition hover:border-gold hover:bg-stone"
+                aria-label="Call Now"
+                title={`Call ${content.contactPhone}`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 text-xs font-semibold text-white transition hover:border-[#D5AA5C]/60 hover:bg-white/15"
               >
-                <Phone className="h-3.5 w-3.5 text-gold-deep" />
-                <span>Call Now</span>
+                <Phone className="h-3.5 w-3.5 text-[#E5C27D]" />
+                <span className="hidden 2xl:inline">Call Now</span>
               </a>
             )}
             {waHref && (
@@ -94,13 +119,23 @@ export function Navbar() {
                 href={waHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#1C6B48] px-4 text-xs font-semibold tracking-wide text-white transition hover:bg-[#16573A]"
+                aria-label="WhatsApp"
+                title="Inquire on WhatsApp"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1C6B48] px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[#175B3D]"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
-                <span>WhatsApp</span>
+                <span className="hidden 2xl:inline">WhatsApp</span>
               </a>
             )}
           </div>
+
+          <Link
+            href="/owner"
+            className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 text-xs font-semibold tracking-wide text-white shadow-sm transition hover:border-[#E5C27D]/60 hover:bg-white/15"
+          >
+            <Crown className="h-3.5 w-3.5 text-[#E5C27D]" />
+            <span>Owner Login</span>
+          </Link>
 
           {/* Mobile Menu Toggle */}
           <button
@@ -108,7 +143,7 @@ export function Navbar() {
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={menuOpen}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-sand bg-white text-forest lg:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white lg:hidden"
           >
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -117,16 +152,20 @@ export function Navbar() {
 
       {/* Mobile Drawer */}
       {menuOpen && (
-        <div className="border-t border-sand bg-ivory lg:hidden">
-          <nav className="mx-auto flex max-w-7xl flex-col px-4 py-4 space-y-1" aria-label="Mobile navigation">
-            <div className="mb-2 flex items-center justify-between pb-2 border-b border-sand/60">
-              <span className="text-xs uppercase tracking-[0.2em] text-slate-olive">
+        <div className="border-t border-white/10 bg-[#131915] text-ivory lg:hidden">
+          <nav
+            className="mx-auto flex max-w-7xl flex-col space-y-1 px-4 py-4"
+            aria-label="Mobile navigation"
+          >
+            <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-2.5">
+              <span className="text-xs uppercase tracking-[0.2em] text-[#E3C184]">
                 Explore Villa
               </span>
-              <LiveSyncBadge />
+              <LiveSyncBadge variant="dark" />
             </div>
 
             {NAV_LINKS.map((item) => {
+              const Icon = item.icon;
               const active =
                 item.href === "/"
                   ? pathname === "/"
@@ -136,26 +175,40 @@ export function Navbar() {
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className={`flex min-h-[46px] items-center rounded-xl px-4 text-base font-medium transition ${
+                  className={`flex min-h-[46px] items-center gap-3 rounded-xl px-4 text-base font-medium transition ${
                     active
-                      ? "bg-forest text-ivory"
-                      : "text-forest hover:bg-stone"
+                      ? "bg-gradient-to-r from-[#E6C480] to-[#C8994B] text-[#131915] font-semibold"
+                      : "text-white/90 hover:bg-white/10"
                   }`}
                 >
-                  {item.label}
+                  <Icon
+                    className={`h-4 w-4 ${
+                      active ? "text-[#131915]" : "text-[#DFB870]"
+                    }`}
+                  />
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
 
+            <Link
+              href="/owner"
+              onClick={() => setMenuOpen(false)}
+              className="mt-1 flex min-h-[46px] items-center gap-3 rounded-xl border border-white/15 bg-white/8 px-4 text-sm font-semibold text-white"
+            >
+              <Crown className="h-4 w-4 text-[#E5C27D]" />
+              <span>Owner Login</span>
+            </Link>
+
             {(telHref || waHref) && (
-              <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-sand/60">
+              <div className="grid grid-cols-2 gap-2.5 border-t border-white/10 pt-3 mt-2">
                 {telHref && (
                   <a
                     href={telHref}
                     onClick={() => setMenuOpen(false)}
-                    className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-forest/20 bg-white px-3 text-sm font-semibold text-forest"
+                    className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 text-sm font-semibold text-white"
                   >
-                    <Phone className="h-4 w-4 text-gold-deep" />
+                    <Phone className="h-4 w-4 text-[#E5C27D]" />
                     <span>Call Now</span>
                   </a>
                 )}

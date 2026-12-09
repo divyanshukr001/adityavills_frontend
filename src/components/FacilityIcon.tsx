@@ -1,6 +1,8 @@
 import {
   Car,
   Coffee,
+  Gem,
+  Headset,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -39,6 +41,13 @@ export function FacilityIcon({
       return <Coffee className={className} />;
     case "sun":
       return <Sun className={className} />;
+    case "gem":
+    case "diamond":
+    case "luxury":
+      return <Gem className={className} />;
+    case "headset":
+    case "support":
+      return <Headset className={className} />;
     default:
       return <Sparkles className={className} />;
   }

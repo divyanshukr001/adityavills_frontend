@@ -4,21 +4,21 @@
   --font-serif: var(--font-cormorant), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
 
-  --color-ivory: #FAF7F2;
-  --color-stone: #F2ECE1;
-  --color-sand: #E5DCCD;
-  --color-forest: #19231E;
-  --color-forest-soft: #26352E;
-  --color-slate-olive: #4E554F;
-  --color-gold: #B48A4E;
+  --color-ivory: #FAF4EB;
+  --color-stone: #F3ECE0;
+  --color-sand: #E6DCCB;
+  --color-forest: #131915;
+  --color-forest-soft: #1E2721;
+  --color-slate-olive: #565B54;
+  --color-gold: #D5AA5C;
   --color-gold-deep: #8C6530;
-  --color-gold-light: #DFC8A2;
+  --color-gold-light: #E8CA8C;
 }
 
 html,
 body {
-  background-color: #FAF7F2;
-  color: #19231E;
+  background-color: #FAF4EB;
+  color: #131915;
   overflow-x: clip;
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
@@ -31,16 +31,16 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #F2ECE1;
+  background: #F3ECE0;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #C9BA9F;
+  background: #CBBBA0;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #B48A4E;
+  background: #D5AA5C;
 }
 
 @keyframes pulseSoft {

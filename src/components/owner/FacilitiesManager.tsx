@@ -6,6 +6,7 @@ import type { FacilityItem, SiteState } from "@/lib/types";
 import { resolveMediaUrl } from "@/lib/api";
 import { FacilityIcon } from "@/components/FacilityIcon";
 import { ownerApiFetch, uploadImagesToOwnerApi } from "@/lib/ownerClient";
+import { buildChangedPatch } from "@/lib/ownerDiff";
 
 interface FacilitiesManagerProps {
   state: SiteState;
@@ -83,10 +84,20 @@ export function FacilitiesManager({
         description: description.trim(),
         imageUrl,
       };
+      const existing = editingId
+        ? state.facilities.find((f) => f.id === editingId)
+        : undefined;
+      const bodyPayload = existing ? buildChangedPatch(existing, payload) : payload;
+      if (existing && Object.keys(bodyPayload).length === 0) {
+        resetForm();
+        onNotify("No changes to save");
+        return;
+      }
+
       const res = editingId
         ? await ownerApiFetch<{ state: SiteState }>(`facilities/${editingId}`, {
             method: "PATCH",
-            body: JSON.stringify(payload),
+            body: JSON.stringify(bodyPayload),
           })
         : await ownerApiFetch<{ state: SiteState }>("facilities", {
             method: "POST",

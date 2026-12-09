@@ -586,8 +586,18 @@ export function HomeClient() {
                 </div>
               </div>
 
-              {/* Right 4 Pillars / Top Live Facilities */}
-              <div className="grid grid-cols-2 gap-6 sm:grid-cols-4 lg:col-span-8 lg:gap-0 lg:divide-x lg:divide-white/10">
+              {/* Right Pillars / Top Live Facilities */}
+              <div
+                className={`grid gap-6 lg:col-span-8 lg:gap-0 lg:divide-x lg:divide-white/10 ${
+                  primaryFacilities.length === 1
+                    ? "grid-cols-1"
+                    : primaryFacilities.length === 2
+                    ? "grid-cols-1 sm:grid-cols-2"
+                    : primaryFacilities.length === 3
+                    ? "grid-cols-1 sm:grid-cols-3"
+                    : "grid-cols-2 sm:grid-cols-4"
+                }`}
+              >
                 {primaryFacilities.length > 0
                   ? primaryFacilities.map((fac) => (
                       <div

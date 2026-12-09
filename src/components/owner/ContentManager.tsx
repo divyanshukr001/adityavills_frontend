@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Plus, Save, Trash2, Upload } from "lucide-react";
 import type { AboutHighlight, SiteContent, SiteState } from "@/lib/types";
 import { resolveMediaUrl } from "@/lib/api";
 import { normalizeMapLinkInput } from "@/lib/maps";
 import { ownerApiFetch, uploadImagesToOwnerApi } from "@/lib/ownerClient";
+import { buildChangedPatch } from "@/lib/ownerDiff";
 
 interface ContentManagerProps {
   state: SiteState;
@@ -13,27 +14,58 @@ interface ContentManagerProps {
   onNotify: (msg: string, type?: "success" | "error") => void;
 }
 
+const STRING_CONTENT_KEYS: (keyof Omit<
+  SiteContent,
+  "aboutHighlights" | "updatedAt" | "heroImageUrl" | "aboutImageUrl" | "mapUrl"
+>)[] = [
+  "brandName",
+  "tagline",
+  "currencySymbol",
+  "defaultPriceUnit",
+  "heroEyebrow",
+  "heroTitle",
+  "heroSubtitle",
+  "heroPrimaryCtaLabel",
+  "heroSecondaryCtaLabel",
+  "roomsSectionTitle",
+  "roomsSectionSubtitle",
+  "facilitiesSectionTitle",
+  "facilitiesSectionSubtitle",
+  "gallerySectionTitle",
+  "gallerySectionSubtitle",
+  "aboutTitle",
+  "aboutSubtitle",
+  "aboutDescription",
+];
+
 export function ContentManager({
   state,
   onStateChange,
   onNotify,
 }: ContentManagerProps) {
-  const [form, setFormState] = useState<SiteContent>(state.content);
-  const [isDirty, setIsDirty] = useState(false);
+  const [overrides, setOverrides] = useState<Partial<SiteContent>>({});
   const [uploadingField, setUploadingField] = useState<"hero" | "about" | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!isDirty) {
-      setFormState(state.content);
-    }
-  }, [state.content, isDirty]);
+  const form: SiteContent = {
+    ...state.content,
+    ...overrides,
+  };
 
   const setForm = (
-    next: SiteContent | ((prev: SiteContent) => SiteContent)
+    next: Partial<SiteContent> | ((prev: SiteContent) => SiteContent)
   ) => {
-    setIsDirty(true);
-    setFormState(next);
+    setOverrides((prevOverrides) => {
+      const currentFull: SiteContent = { ...state.content, ...prevOverrides };
+      const resolved = typeof next === "function" ? next(currentFull) : next;
+      const updatedOverrides: Partial<SiteContent> = { ...prevOverrides };
+      (Object.keys(resolved) as (keyof SiteContent)[]).forEach((key) => {
+        if (resolved[key] !== state.content[key] || key in prevOverrides) {
+          (updatedOverrides as Record<string, unknown>)[key as string] = resolved[key];
+        }
+      });
+      return updatedOverrides;
+    });
   };
 
   const updateForm = (updater: (prev: SiteContent) => SiteContent) => {
@@ -91,60 +123,61 @@ export function ContentManager({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const brandName = form.brandName.trim();
-    const currencySymbol = form.currencySymbol.trim();
-    const defaultPriceUnit = form.defaultPriceUnit.trim();
+    const candidate: Partial<SiteContent> = {};
+
+    for (const key of STRING_CONTENT_KEYS) {
+      if (key in overrides) {
+        candidate[key] = (form[key] || "").trim();
+      }
+    }
+    if ("heroImageUrl" in overrides) {
+      candidate.heroImageUrl = form.heroImageUrl;
+    }
+    if ("aboutImageUrl" in overrides) {
+      candidate.aboutImageUrl = form.aboutImageUrl;
+    }
+    if ("mapUrl" in overrides) {
+      candidate.mapUrl = normalizeMapLinkInput(form.mapUrl);
+    }
+    if ("aboutHighlights" in overrides) {
+      const incompleteHighlight = form.aboutHighlights.some(
+        (h) => h.title.trim().length === 0 && h.description.trim().length > 0
+      );
+      if (incompleteHighlight) {
+        onNotify("Each highlight with a description must also have a title.", "error");
+        return;
+      }
+      candidate.aboutHighlights = form.aboutHighlights
+        .map((h) => ({ title: h.title.trim(), description: h.description.trim() }))
+        .filter((h) => h.title.length > 0)
+        .slice(0, 12);
+    }
+
+    const brandName = (candidate.brandName ?? state.content.brandName).trim();
+    const currencySymbol = (candidate.currencySymbol ?? state.content.currencySymbol).trim();
+    const defaultPriceUnit = (candidate.defaultPriceUnit ?? state.content.defaultPriceUnit).trim();
 
     if (!brandName || !currencySymbol || !defaultPriceUnit) {
       onNotify("Brand name, currency symbol, and default price unit cannot be empty.", "error");
       return;
     }
 
-    const incompleteHighlight = form.aboutHighlights.some(
-      (h) => h.title.trim().length === 0 && h.description.trim().length > 0
-    );
-    if (incompleteHighlight) {
-      onNotify("Each highlight with a description must also have a title.", "error");
+    const patch = buildChangedPatch(state.content, candidate);
+    if (Object.keys(patch).length === 0) {
+      setOverrides({});
+      onNotify("No changes to save");
       return;
     }
 
     setSaving(true);
     try {
-      const cleanHighlights = form.aboutHighlights
-        .map((h) => ({ title: h.title.trim(), description: h.description.trim() }))
-        .filter((h) => h.title.length > 0)
-        .slice(0, 12);
-
       const res = await ownerApiFetch<{ state: SiteState }>("content", {
         method: "PATCH",
-        body: JSON.stringify({
-          brandName,
-          tagline: form.tagline.trim(),
-          currencySymbol,
-          defaultPriceUnit,
-          heroEyebrow: form.heroEyebrow.trim(),
-          heroTitle: form.heroTitle.trim(),
-          heroSubtitle: form.heroSubtitle.trim(),
-          heroImageUrl: form.heroImageUrl,
-          heroPrimaryCtaLabel: form.heroPrimaryCtaLabel.trim(),
-          heroSecondaryCtaLabel: form.heroSecondaryCtaLabel.trim(),
-          roomsSectionTitle: form.roomsSectionTitle.trim(),
-          roomsSectionSubtitle: form.roomsSectionSubtitle.trim(),
-          facilitiesSectionTitle: form.facilitiesSectionTitle.trim(),
-          facilitiesSectionSubtitle: form.facilitiesSectionSubtitle.trim(),
-          gallerySectionTitle: form.gallerySectionTitle.trim(),
-          gallerySectionSubtitle: form.gallerySectionSubtitle.trim(),
-          aboutTitle: form.aboutTitle.trim(),
-          aboutSubtitle: form.aboutSubtitle.trim(),
-          aboutDescription: form.aboutDescription.trim(),
-          aboutImageUrl: form.aboutImageUrl,
-          aboutHighlights: cleanHighlights,
-          mapUrl: normalizeMapLinkInput(form.mapUrl),
-        }),
+        body: JSON.stringify(patch),
       });
-      setIsDirty(false);
+      setOverrides({});
       onStateChange(res.state);
-      onNotify("Homepage & About content updated live");
+      onNotify("Selected content changes updated live");
     } catch (err) {
       onNotify((err as Error).message, "error");
     } finally {

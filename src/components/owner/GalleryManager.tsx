@@ -5,6 +5,7 @@ import { Pencil, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import type { GalleryItem, SiteState } from "@/lib/types";
 import { resolveMediaUrl } from "@/lib/api";
 import { ownerApiFetch, uploadImagesToOwnerApi } from "@/lib/ownerClient";
+import { buildChangedPatch } from "@/lib/ownerDiff";
 
 interface GalleryManagerProps {
   state: SiteState;
@@ -81,14 +82,22 @@ export function GalleryManager({
     if (!editing) return;
     setSavingEdit(true);
     try {
+      const existing = state.gallery.find((g) => g.id === editing.id);
+      const nextFields = {
+        title: editing.title.trim(),
+        category: editing.category.trim(),
+        caption: editing.caption.trim(),
+        imageUrl: editing.imageUrl,
+      };
+      const patch = existing ? buildChangedPatch(existing, nextFields) : nextFields;
+      if (existing && Object.keys(patch).length === 0) {
+        setEditing(null);
+        onNotify("No changes to save");
+        return;
+      }
       const res = await ownerApiFetch<{ state: SiteState }>(`gallery/${editing.id}`, {
         method: "PATCH",
-        body: JSON.stringify({
-          title: editing.title.trim(),
-          category: editing.category.trim(),
-          caption: editing.caption.trim(),
-          imageUrl: editing.imageUrl,
-        }),
+        body: JSON.stringify(patch),
       });
       onStateChange(res.state);
       setEditing(null);

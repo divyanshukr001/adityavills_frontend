@@ -55,17 +55,23 @@ export function OwnerDashboardClient({
     setToast({ msg, type });
   }, []);
 
+  const handleStateChange = useCallback((next: SiteState) => {
+    setOwnerState((prev) => (next.version >= prev.version ? next : prev));
+  }, []);
+
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Multi-tab real-time sync for the owner dashboard when Socket.IO version changes
+  // Multi-tab real-time sync for the owner dashboard ONLY when another session advances version
   useEffect(() => {
-    if (publicSocketState.version > 0 && publicSocketState.version !== ownerState.version) {
+    if (publicSocketState.version > ownerState.version) {
       ownerApiFetch<SiteState>("state")
-        .then((fresh) => setOwnerState(fresh))
+        .then((fresh) => {
+          setOwnerState((prev) => (fresh.version > prev.version ? fresh : prev));
+        })
         .catch((err) => {
           if ((err as { status?: number })?.status === 401) {
             router.replace("/owner/login");
@@ -172,42 +178,42 @@ export function OwnerDashboardClient({
         {activeTab === "rooms" && (
           <RoomsManager
             state={ownerState}
-            onStateChange={setOwnerState}
+            onStateChange={handleStateChange}
             onNotify={notify}
           />
         )}
         {activeTab === "gallery" && (
           <GalleryManager
             state={ownerState}
-            onStateChange={setOwnerState}
+            onStateChange={handleStateChange}
             onNotify={notify}
           />
         )}
         {activeTab === "offers" && (
           <OffersManager
             state={ownerState}
-            onStateChange={setOwnerState}
+            onStateChange={handleStateChange}
             onNotify={notify}
           />
         )}
         {activeTab === "facilities" && (
           <FacilitiesManager
             state={ownerState}
-            onStateChange={setOwnerState}
+            onStateChange={handleStateChange}
             onNotify={notify}
           />
         )}
         {activeTab === "content" && (
           <ContentManager
             state={ownerState}
-            onStateChange={setOwnerState}
+            onStateChange={handleStateChange}
             onNotify={notify}
           />
         )}
         {activeTab === "contact" && (
           <ContactManager
             state={ownerState}
-            onStateChange={setOwnerState}
+            onStateChange={handleStateChange}
             onNotify={notify}
           />
         )}

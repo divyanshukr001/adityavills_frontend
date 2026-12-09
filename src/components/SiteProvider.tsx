@@ -10,7 +10,7 @@ import React, {
 } from "react";
 import { io, type Socket } from "socket.io-client";
 import { getPublicBackendUrl } from "@/lib/api";
-import { isValidSiteState, shouldApplySiteState } from "@/lib/siteSync";
+import { isValidSiteState, reconcileSiteState, shouldApplySiteState } from "@/lib/siteSync";
 import type { SiteState } from "@/lib/types";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "offline";
@@ -49,7 +49,7 @@ export function SiteProvider({
         return prev;
       }
       return {
-        state: initialState,
+        state: reconcileSiteState(prev.state, initialState),
         lastSyncedAt: new Date().toISOString(),
       };
     });
@@ -57,13 +57,13 @@ export function SiteProvider({
 
   const applyIncomingState = useCallback((incoming: unknown) => {
     if (!isValidSiteState(incoming)) return;
-    applySeqRef.current += 1;
     setSyncState((prev) => {
       if (!shouldApplySiteState(prev.state, incoming)) {
         return prev;
       }
+      applySeqRef.current += 1;
       return {
-        state: incoming,
+        state: reconcileSiteState(prev.state, incoming),
         lastSyncedAt: new Date().toISOString(),
       };
     });
@@ -74,7 +74,7 @@ export function SiteProvider({
     try {
       const res = await fetch(`${getPublicBackendUrl()}/api/state`, {
         cache: "no-store",
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(15000),
       });
       if (!res.ok) return;
       const fresh = (await res.json()) as unknown;
@@ -94,7 +94,7 @@ export function SiteProvider({
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
-      timeout: 10000,
+      timeout: 20000,
     });
 
     socketRef.current = socket;

@@ -59,7 +59,7 @@ export function Navbar() {
               {content.brandName || "ADITYA VILLAS"}
             </span>
             <span className="hidden xs:block truncate text-[10px] font-medium tracking-[0.2em] text-[#E3C184] uppercase">
-              Stay · Relax · Enjoy
+              {content.tagline || "Stay · Relax · Enjoy"}
             </span>
           </div>
         </Link>

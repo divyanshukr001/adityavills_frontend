@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import type { Offer, SiteState } from "@/lib/types";
 import { ownerApiFetch } from "@/lib/ownerClient";
+import { buildChangedPatch } from "@/lib/ownerDiff";
 
 interface OffersManagerProps {
   state: SiteState;
@@ -54,10 +55,20 @@ export function OffersManager({
         validUntil: validUntil.trim(),
         isActive,
       };
+      const existing = editingId
+        ? state.offers.find((o) => o.id === editingId)
+        : undefined;
+      const bodyPayload = existing ? buildChangedPatch(existing, payload) : payload;
+      if (existing && Object.keys(bodyPayload).length === 0) {
+        resetForm();
+        onNotify("No changes to save");
+        return;
+      }
+
       const res = editingId
         ? await ownerApiFetch<{ state: SiteState }>(`offers/${editingId}`, {
             method: "PATCH",
-            body: JSON.stringify(payload),
+            body: JSON.stringify(bodyPayload),
           })
         : await ownerApiFetch<{ state: SiteState }>("offers", {
             method: "POST",

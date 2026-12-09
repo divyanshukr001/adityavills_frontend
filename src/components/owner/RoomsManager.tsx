@@ -18,6 +18,7 @@ import type { Room, SiteState } from "@/lib/types";
 import { resolveMediaUrl } from "@/lib/api";
 import { formatPrice } from "@/lib/contact";
 import { ownerApiFetch, uploadImagesToOwnerApi } from "@/lib/ownerClient";
+import { buildChangedPatch } from "@/lib/ownerDiff";
 
 interface RoomsManagerProps {
   state: SiteState;
@@ -201,10 +202,24 @@ export function RoomsManager({ state, onStateChange, onNotify }: RoomsManagerPro
         isPublished: draft.isPublished,
       };
 
+      const existingRoom = editingRoomId
+        ? state.rooms.find((r) => r.id === editingRoomId)
+        : undefined;
+      const bodyPayload = existingRoom
+        ? buildChangedPatch(existingRoom, payload)
+        : payload;
+
+      if (existingRoom && Object.keys(bodyPayload).length === 0) {
+        setShowForm(false);
+        setEditingRoomId(null);
+        onNotify("No changes to save");
+        return;
+      }
+
       const res = editingRoomId
         ? await ownerApiFetch<{ state: SiteState }>(`rooms/${editingRoomId}`, {
             method: "PATCH",
-            body: JSON.stringify(payload),
+            body: JSON.stringify(bodyPayload),
           })
         : await ownerApiFetch<{ state: SiteState }>("rooms", {
             method: "POST",

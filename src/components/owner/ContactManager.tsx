@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Save } from "lucide-react";
 import type { SiteContent, SiteState } from "@/lib/types";
 import { normalizeMapLinkInput } from "@/lib/maps";
 import { ownerApiFetch } from "@/lib/ownerClient";
+import { buildChangedPatch } from "@/lib/ownerDiff";
 
 interface ContactManagerProps {
   state: SiteState;
@@ -12,47 +13,71 @@ interface ContactManagerProps {
   onNotify: (msg: string, type?: "success" | "error") => void;
 }
 
+const CONTACT_STRING_KEYS: (keyof Omit<
+  SiteContent,
+  "aboutHighlights" | "updatedAt" | "mapUrl"
+>)[] = [
+  "contactPhone",
+  "whatsappNumber",
+  "whatsappDefaultMessage",
+  "contactEmail",
+  "address",
+  "inquiryHours",
+  "checkInNote",
+  "footerNote",
+];
+
 export function ContactManager({
   state,
   onStateChange,
   onNotify,
 }: ContactManagerProps) {
-  const [form, setFormState] = useState<SiteContent>(state.content);
-  const [isDirty, setIsDirty] = useState(false);
+  const [overrides, setOverrides] = useState<Partial<SiteContent>>({});
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!isDirty) {
-      setFormState(state.content);
-    }
-  }, [state.content, isDirty]);
+  const form: SiteContent = {
+    ...state.content,
+    ...overrides,
+  };
 
-  const setForm = (
-    next: SiteContent | ((prev: SiteContent) => SiteContent)
-  ) => {
-    setIsDirty(true);
-    setFormState(next);
+  const setForm = (next: Partial<SiteContent>) => {
+    setOverrides((prevOverrides) => {
+      const updatedOverrides: Partial<SiteContent> = { ...prevOverrides };
+      (Object.keys(next) as (keyof SiteContent)[]).forEach((key) => {
+        if (next[key] !== state.content[key] || key in prevOverrides) {
+          (updatedOverrides as Record<string, unknown>)[key as string] = next[key];
+        }
+      });
+      return updatedOverrides;
+    });
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const candidate: Partial<SiteContent> = {};
+    for (const key of CONTACT_STRING_KEYS) {
+      if (key in overrides) {
+        candidate[key] = (form[key] || "").trim();
+      }
+    }
+    if ("mapUrl" in overrides) {
+      candidate.mapUrl = normalizeMapLinkInput(form.mapUrl);
+    }
+
+    const patch = buildChangedPatch(state.content, candidate);
+    if (Object.keys(patch).length === 0) {
+      setOverrides({});
+      onNotify("No changes to save");
+      return;
+    }
+
     setSaving(true);
     try {
       const res = await ownerApiFetch<{ state: SiteState }>("content", {
         method: "PATCH",
-        body: JSON.stringify({
-          contactPhone: form.contactPhone.trim(),
-          whatsappNumber: form.whatsappNumber.trim(),
-          whatsappDefaultMessage: form.whatsappDefaultMessage.trim(),
-          contactEmail: form.contactEmail.trim(),
-          address: form.address.trim(),
-          mapUrl: normalizeMapLinkInput(form.mapUrl),
-          inquiryHours: form.inquiryHours.trim(),
-          checkInNote: form.checkInNote.trim(),
-          footerNote: form.footerNote.trim(),
-        }),
+        body: JSON.stringify(patch),
       });
-      setIsDirty(false);
+      setOverrides({});
       onStateChange(res.state);
       onNotify("Contact details updated live");
     } catch (err) {

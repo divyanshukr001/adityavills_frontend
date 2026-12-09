@@ -77,7 +77,7 @@ export async function fetchInitialSiteState(): Promise<SiteState> {
   try {
     const res = await fetch(`${getInternalBackendUrl()}/api/state`, {
       cache: "no-store",
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(8500),
     });
     if (!res.ok) {
       return createEmptySiteState();

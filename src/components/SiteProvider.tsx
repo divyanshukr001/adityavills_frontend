@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { io, type Socket } from "socket.io-client";
 import { getPublicBackendUrl } from "@/lib/api";
+import { isValidSiteState, shouldApplySiteState } from "@/lib/siteSync";
 import type { SiteState } from "@/lib/types";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "offline";
@@ -23,18 +24,6 @@ interface SiteContextValue {
 
 const SiteContext = createContext<SiteContextValue | null>(null);
 
-function isValidSiteState(incoming: unknown): incoming is SiteState {
-  if (!incoming || typeof incoming !== "object") return false;
-  const candidate = incoming as Partial<SiteState>;
-  return (
-    Array.isArray(candidate.rooms) &&
-    Array.isArray(candidate.gallery) &&
-    Array.isArray(candidate.offers) &&
-    Array.isArray(candidate.facilities) &&
-    Boolean(candidate.content && typeof candidate.content === "object")
-  );
-}
-
 export function SiteProvider({
   initialState,
   children,
@@ -42,21 +31,42 @@ export function SiteProvider({
   initialState: SiteState;
   children: React.ReactNode;
 }) {
-  const [state, setState] = useState<SiteState>(initialState);
+  const [syncState, setSyncState] = useState<{
+    state: SiteState;
+    lastSyncedAt: string | null;
+  }>({
+    state: initialState,
+    lastSyncedAt: null,
+  });
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("connecting");
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const applySeqRef = useRef(0);
+  const initialVersionRef = useRef(initialState.version);
 
   useEffect(() => {
-    setState(initialState);
+    setSyncState((prev) => {
+      if (!shouldApplySiteState(prev.state, initialState)) {
+        return prev;
+      }
+      return {
+        state: initialState,
+        lastSyncedAt: new Date().toISOString(),
+      };
+    });
   }, [initialState]);
 
   const applyIncomingState = useCallback((incoming: unknown) => {
     if (!isValidSiteState(incoming)) return;
     applySeqRef.current += 1;
-    setState(incoming);
-    setLastSyncedAt(new Date().toISOString());
+    setSyncState((prev) => {
+      if (!shouldApplySiteState(prev.state, incoming)) {
+        return prev;
+      }
+      return {
+        state: incoming,
+        lastSyncedAt: new Date().toISOString(),
+      };
+    });
   }, []);
 
   const refreshState = useCallback(async () => {
@@ -64,7 +74,7 @@ export function SiteProvider({
     try {
       const res = await fetch(`${getPublicBackendUrl()}/api/state`, {
         cache: "no-store",
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) return;
       const fresh = (await res.json()) as unknown;
@@ -114,7 +124,7 @@ export function SiteProvider({
     });
 
     // If SSR failed to reach backend (version === 0), also kick off a REST fallback
-    if (initialState.version === 0) {
+    if (initialVersionRef.current === 0) {
       void refreshState();
     }
 
@@ -137,14 +147,14 @@ export function SiteProvider({
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [applyIncomingState, initialState.version, refreshState]);
+  }, [applyIncomingState, refreshState]);
 
   return (
     <SiteContext.Provider
       value={{
-        state,
+        state: syncState.state,
         connectionStatus,
-        lastSyncedAt,
+        lastSyncedAt: syncState.lastSyncedAt,
         refreshState,
       }}
     >

@@ -7,6 +7,7 @@ const ALLOWED_IMAGE_TYPES = new Set([
 ]);
 const MAX_UPLOAD_FILES = 10;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const TARGET_PROXY_SAFE_BYTES = 3.5 * 1024 * 1024;
 
 function handleUnauthorizedRedirect(status: number) {
   if (status === 401 && typeof window !== "undefined") {
@@ -16,7 +17,7 @@ function handleUnauthorizedRedirect(status: number) {
 
 async function parseErrorResponse(res: Response, fallback: string): Promise<string> {
   if (res.status === 413) {
-    return "Selected image upload is too large for the server proxy. Try uploading fewer or smaller images.";
+    return "Selected image upload exceeds the 4.5 MB server proxy limit. Please choose a smaller image.";
   }
   const text = await res.text().catch(() => "");
   if (!text) return fallback;
@@ -28,27 +29,71 @@ async function parseErrorResponse(res: Response, fallback: string): Promise<stri
   }
 }
 
-export async function uploadImagesToOwnerApi(files: FileList | File[]): Promise<string[]> {
-  const fileArray = Array.from(files);
-  if (fileArray.length === 0) return [];
-
-  if (fileArray.length > MAX_UPLOAD_FILES) {
-    throw new Error(`You can upload up to ${MAX_UPLOAD_FILES} images at once.`);
+async function compressImageIfNeeded(file: File): Promise<File> {
+  if (
+    typeof window === "undefined" ||
+    typeof document === "undefined" ||
+    file.size <= TARGET_PROXY_SAFE_BYTES
+  ) {
+    return file;
   }
 
-  for (const file of fileArray) {
-    if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type)) {
-      throw new Error(`Unsupported file type "${file.name}". Use JPG, PNG, WebP, or AVIF.`);
-    }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      throw new Error(`"${file.name}" exceeds the 8 MB per-image limit.`);
-    }
-  }
+  return new Promise<File>((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxDim = 2200;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.max(1, Math.round(width * ratio));
+          height = Math.max(1, Math.round(height * ratio));
+        }
 
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const targetMime = file.type.toLowerCase() === "image/webp" ? "image/webp" : "image/jpeg";
+        const targetExt = targetMime === "image/webp" ? ".webp" : ".jpg";
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objectUrl);
+            if (!blob || blob.size >= file.size) {
+              resolve(file);
+              return;
+            }
+            const nextName = file.name.replace(/\.[^.]+$/, "") + targetExt;
+            resolve(new File([blob], nextName, { type: targetMime }));
+          },
+          targetMime,
+          0.86
+        );
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
+async function uploadSingleFileToOwnerApi(file: File): Promise<string> {
+  const prepared = await compressImageIfNeeded(file);
   const formData = new FormData();
-  for (const file of fileArray) {
-    formData.append("files", file);
-  }
+  formData.append("files", prepared);
 
   const res = await fetch("/api/owner/upload", {
     method: "POST",
@@ -65,7 +110,37 @@ export async function uploadImagesToOwnerApi(files: FileList | File[]): Promise<
   }
 
   const data = (await res.json().catch(() => ({}))) as { urls?: unknown };
-  return Array.isArray(data.urls) ? (data.urls as string[]) : [];
+  const url = Array.isArray(data.urls) ? (data.urls[0] as string | undefined) : undefined;
+  if (!url) {
+    throw new Error("Server did not return an uploaded image URL.");
+  }
+  return url;
+}
+
+export async function uploadImagesToOwnerApi(files: FileList | File[]): Promise<string[]> {
+  const fileArray = Array.from(files);
+  if (fileArray.length === 0) return [];
+
+  if (fileArray.length > MAX_UPLOAD_FILES) {
+    throw new Error(`You can upload up to ${MAX_UPLOAD_FILES} images at once.`);
+  }
+
+  for (const file of fileArray) {
+    if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+      throw new Error(`Unsupported file type "${file.name}". Use JPG, PNG, WebP, or AVIF.`);
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      throw new Error(`"${file.name}" exceeds the 8 MB per-image limit.`);
+    }
+  }
+
+  // Upload each image individually so multi-photo selections do not exceed Vercel's 4.5 MB request cap
+  const urls: string[] = [];
+  for (const file of fileArray) {
+    const uploadedUrl = await uploadSingleFileToOwnerApi(file);
+    urls.push(uploadedUrl);
+  }
+  return urls;
 }
 
 export async function ownerApiFetch<T>(

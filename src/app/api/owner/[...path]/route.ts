@@ -4,6 +4,7 @@ import { getInternalBackendUrl } from "@/lib/api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 async function proxyOwnerRequest(
   request: Request,
@@ -38,7 +39,7 @@ async function proxyOwnerRequest(
       headers,
       body,
       cache: "no-store",
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(55000),
     });
 
     if (backendRes.status === 401) {
